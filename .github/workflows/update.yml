@@ -25,10 +25,10 @@ jobs:
         id: tz
         run: echo "run=$([ "$(TZ=Europe/Brussels date +%H)" = "23" ] || [ "${{ github.event_name }}" != "schedule" ] && echo yes || echo no)" >> $GITHUB_OUTPUT
       - if: steps.tz.outputs.run == 'yes'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - if: steps.tz.outputs.run == 'yes'
-        uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        uses: actions/setup-node@v7
+        with: { node-version: 24 }
       - name: Wachtwoord aanwezig?
         if: steps.tz.outputs.run == 'yes'
         env: { PW: '${{ secrets.DASHBOARD_PW }}' }
@@ -57,10 +57,10 @@ jobs:
           if grep -q "ROSC_META" site/index.html; then echo "::error::site/index.html is niet versleuteld"; exit 1; fi
           ls -la site
       - if: steps.tz.outputs.run == 'yes'
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
       - if: steps.tz.outputs.run == 'yes'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with: { path: site }
       - if: steps.tz.outputs.run == 'yes'
         id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
