@@ -187,6 +187,12 @@ button.copy:hover{background:var(--soft)}
 <div class="scroll"><table><thead><tr><th>Datum</th><th>Ploeg</th><th>Tegenstander</th><th class="hide-s"></th><th class="n">Score</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
 <p class="note">Bron: waterpolo-online.com (KBZB), <span class="updtxt"></span>. Wedstrijden die toen nog bezig waren, zijn niet meegeteld. Doelpuntenmakers en coachcijfers zijn alleen bekend voor wedstrijden met een digitaal wedstrijdformulier. Over- en ondertal is benaderd: een doelpunt binnen 18 seconden na een uitsluiting. Onderlinge U12-duels tussen ROSC-ploegen tellen niet mee.</p>
 </div></section>
+<section class="band alt" id="trepwrap" hidden><div class="wrap">
+<h2>Verslag om te delen</h2>
+<p class="sub">Korte samenvatting van deze ploeg om te kopiëren voor een e-mail of bericht.</p>
+<textarea id="ttext" readonly rows="16" style="width:100%;box-sizing:border-box;font:inherit;font-size:15px;line-height:1.5;padding:12px;border-radius:10px;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit;resize:vertical"></textarea>
+<p style="margin-top:12px"><button class="btn" id="tcopy" type="button">Kopieer verslag</button> <span id="tcopied" class="sub" style="margin-left:8px"></span></p>
+</div></section>
 </div>
 
 <div id="verslagv" hidden>
@@ -350,6 +356,7 @@ const renderTeam=()=>{
  document.getElementById('fsub').textContent=T?`Opvallende cijfers voor ${T[1]}.`:'Opvallende cijfers uit alle ploegen samen.';
  document.getElementById('facts').innerHTML=F.map(f=>`<div class="fact"><div class="big">${esc(f[0])}</div><p><b>${esc(f[1])}</b></p><small>${esc(f[2])}</small></div>`).join('')||'<p class="empty">Nog geen wedstrijden.</p>';
  const RC={W:'var(--win)',G:'var(--draw)',V:'var(--loss)',I:'var(--draw)'};
+ teamReport(T,real,dm,sc);
  document.getElementById('tb').innerHTML=all.map(m=>{const scr=m.players.filter(p=>p.g).sort((a,b)=>b.g-a.g).map(p=>p.n+(p.g>1?' '+p.g:'')).join(', ');return `<tr><td class="n">${esc(m.d)}</td><td>${esc(tname(m.key))}${m.tm.includes(' ')?'<span class="scr">'+esc(m.tm)+'</span>':''}</td><td>${esc(m.op)}${scr?`<span class="scr">${esc(scr)}</span>`:''}</td><td class="hide-s">${m.ha==='T'?'thuis':m.ha==='U'?'uit':'intern'}</td><td class="n"><b>${m.gf}-${m.ga}</b></td><td><span class="dot" style="background:${RC[m.r]}">${m.r==='I'?'–':m.r}</span></td></tr>`}).join('')||'<tr><td colspan="6" class="empty">Nog geen wedstrijden.</td></tr>';
 };
 
@@ -398,6 +405,36 @@ const renderScout=slug=>{
  return true;
 };
 document.getElementById('scopy').addEventListener('click',async()=>{const ta=document.getElementById('stext'),msg=document.getElementById('scopied');
+ try{await navigator.clipboard.writeText(ta.value)}catch(e){ta.focus();ta.select();try{document.execCommand('copy')}catch(_){}}
+ msg.textContent='Gekopieerd!';setTimeout(()=>msg.textContent='',2500)});
+// Kopieerbaar verslag per ploeg: laatste match, trends laatste weken, algemene weetjes.
+const teamReport=(T,real,dm,sc)=>{const wrap=document.getElementById('trepwrap');wrap.hidden=!T||!real.length;if(wrap.hidden)return;
+ const B=[`Verslag ${T[1]} (${T[2].split('|')[0]}), seizoen ${META.season}`,''];
+ const res=m=>m.r==='W'?'gewonnen':m.r==='G'?'gelijk':'verloren';const half=m=>{const h=m.np/2;return[m.pp[0].slice(0,h).reduce((a,b)=>a+b,0),m.pp[1].slice(0,h).reduce((a,b)=>a+b,0)]};
+ const m=real[0];
+ B.push('Laatste match');
+ B.push(`• ${longDate(m.dd)}, ${m.ha==='T'?'thuis':'uit'} tegen ${m.op}: ${m.gf}-${m.ga} (${res(m)})${m.pp?`, rust ${half(m).join('-')}`:''}`);
+ const ms=m.players.filter(p=>p.g).sort((a,b)=>b.g-a.g);if(ms.length)B.push(`• Doelpunten: ${ms.map(p=>`${p.n} (${p.g})`).join(', ')}`);
+ const L=real.slice(0,5),k=L.length,lw=L.filter(x=>x.r==='W').length,lg=L.filter(x=>x.r==='G').length;
+ const n=real.length,GF=real.reduce((a,x)=>a+x.gf,0),GA=real.reduce((a,x)=>a+x.ga,0);
+ if(k>=2){B.push('','Trends laatste weken');
+  B.push(`• Laatste ${k}: ${lw} gewonnen, ${lg} gelijk, ${k-lw-lg} verloren (vorm, recentste eerst: ${L.map(x=>x.r).join(' ')})`);
+  B.push(`• Gemiddeld ${dec(L.reduce((a,x)=>a+x.gf,0)/k)} goals voor en ${dec(L.reduce((a,x)=>a+x.ga,0)/k)} tegen${n>k?` (seizoen: ${dec(GF/n)} en ${dec(GA/n)})`:''}`);
+  const so=standOf(T[2]);if(so){const ev=so.S.evo[so.tm]||[];const fr=ev.length>=2?ev[Math.max(0,ev.length-5)]:null;
+   B.push(`• Klassement: ${so.me.pos}e op ${so.S.n} met ${so.me.P} punten${fr?(fr.pos===so.me.pos?` (stabiel sinds ${fr.l})`:` (was ${fr.pos}e op ${fr.l})`):''}`);}
+  const Ld=L.filter(x=>x.x);const eo=Ld.reduce((a,x)=>a+x.x[6],0),ug=Ld.reduce((a,x)=>a+x.x[7],0);
+  if(eo){const aeo=dm.reduce((a,x)=>a+x.x[6],0),aug=dm.reduce((a,x)=>a+x.x[7],0);B.push(`• Overtal: ${pc(ug,eo)} benut in deze matchen${dm.length>Ld.length?` (seizoen: ${pc(aug,aeo)})`:''}`);}
+ }
+ B.push('','Algemene weetjes');
+ if(sc[0])B.push(`• Topschutter: ${sc[0].n} met ${sc[0].g} goals in ${sc[0].mp} matchen${sc[1]?`, gevolgd door ${sc[1].n} (${sc[1].g})`:''}`);
+ const hx=h=>{const r=real.filter(x=>x.ha===h);return[r.filter(x=>x.r==='W').length,r.length]};const[hw,hn]=hx('T'),[uw,un]=hx('U');
+ const hu=[hn?`thuis ${hw} op ${hn} gewonnen`:'',un?`uit ${uw} op ${un} gewonnen`:''].filter(Boolean).join(', ');if(hu)B.push('• '+hu[0].toUpperCase()+hu.slice(1));
+ if(dm.length){const np=dm[0].np,F=Array(np).fill(0),A=Array(np).fill(0);for(const x of dm)for(let i=0;i<np;i++){F[i]+=x.pp[0][i];A[i]+=x.pp[1][i]}
+  B.push(`• Sterkste periode: P${F.indexOf(Math.max(...F))+1} (meeste goals), zwakste: P${A.indexOf(Math.max(...A))+1} (meeste tegengoals)`);}
+ const bw=real.slice().sort((a,b)=>(b.gf-b.ga)-(a.gf-a.ga))[0];if(bw&&bw.gf>bw.ga)B.push(`• Grootste zege: ${bw.gf}-${bw.ga} tegen ${bw.op} (${bw.d})`);
+ B.push('',`Bron: ROSC-dashboard (waterpolo-online.com), ${updTxt}.`);
+ document.getElementById('ttext').value=B.join('\n');document.getElementById('tcopied').textContent=''};
+document.getElementById('tcopy').addEventListener('click',async()=>{const ta=document.getElementById('ttext'),msg=document.getElementById('tcopied');
  try{await navigator.clipboard.writeText(ta.value)}catch(e){ta.focus();ta.select();try{document.execCommand('copy')}catch(_){}}
  msg.textContent='Gekopieerd!';setTimeout(()=>msg.textContent='',2500)});
 const ST={};(window.ROSC_T||'').split('\n').filter(Boolean).forEach(l=>{const[c,nn,tbl,ev]=l.split('|');
