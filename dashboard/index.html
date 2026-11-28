@@ -240,7 +240,10 @@ const PN=(window.ROSC_P||'').split(';');
 const META=window.ROSC_META||{season:'2026-27'};const X=window.ROSC_X||{};
 const updD=META.updated?new Date(META.updated):null;
 const updTxt=updD?'opgehaald op '+updD.toLocaleDateString('nl-BE',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Brussels'})+' om '+updD.toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels'}).replace(':','.')+' uur':'opgehaald van waterpolo-online';
-document.getElementById('upd').textContent='Seizoen '+META.season+(updD?' · laatste update '+updD.toLocaleDateString('nl-BE',{day:'numeric',month:'short',timeZone:'Europe/Brussels'})+' '+updD.toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels'}):'');
+// Volgende geplande update: elke zondag om 23:00 Belgische tijd.
+const nb=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Brussels'}));let nd=(7-nb.getDay())%7;if(nd===0&&nb.getHours()>=23)nd=7;
+const nxD=new Date(nb.getFullYear(),nb.getMonth(),nb.getDate()+nd);const nxTxt=nxD.toLocaleDateString('nl-BE',{weekday:'short',day:'numeric',month:'short'})+' 23:00';
+document.getElementById('upd').textContent='Seizoen '+META.season+(updD?' · laatste update '+updD.toLocaleDateString('nl-BE',{day:'numeric',month:'short',timeZone:'Europe/Brussels'})+' '+updD.toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels'}):'')+' · volgende update '+nxTxt;
 document.querySelectorAll('.updtxt').forEach(e=>e.textContent=updTxt);
 const TEAMS=[
  ['super-league','Super League','ROSC A|Super League','Senioren'],['sh-iii','SH III','ROSC B|SH III','Senioren'],['dames','Dames','ROSC|Dames','Senioren'],['u23','U23','ROSC|U23','Senioren'],['beker-kbzb','Beker KBZB','ROSC A|Beker KBZB','Senioren'],['beker','Beker SCWP','ROSC B|Beker SCWP','Senioren'],
