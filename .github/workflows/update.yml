@@ -1,0 +1,66 @@
+﻿# Werkt het ROSC-dashboard elke zondag om 23:00 Belgische tijd bij en publiceert het
+# met wachtwoord (staticrypt) op GitHub Pages. De data komt nooit onversleuteld in de repository.
+name: ROSC dashboard update
+on:
+  schedule:
+    - cron: '0 21,22 * * 0'    # 21:00 en 22:00 UTC; enkel draaien als het 23 uur is in Brussel
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Enkel om 23:00 Brussel (zomer- en wintertijd)
+        id: tz
+        run: echo "run=$([ "$(TZ=Europe/Brussels date +%H)" = "23" ] || [ "${{ github.event_name }}" != "schedule" ] && echo yes || echo no)" >> $GITHUB_OUTPUT
+      - if: steps.tz.outputs.run == 'yes'
+        uses: actions/checkout@v4
+      - if: steps.tz.outputs.run == 'yes'
+        uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Wachtwoord aanwezig?
+        if: steps.tz.outputs.run == 'yes'
+        env: { PW: '${{ secrets.DASHBOARD_PW }}' }
+        run: |
+          if [ -z "$PW" ]; then echo "::error::Secret DASHBOARD_PW ontbreekt"; exit 1; fi
+      - name: Data ophalen
+        if: steps.tz.outputs.run == 'yes'
+        run: node updater/build.mjs dashboard/data.js
+      - name: Bundelen
+        if: steps.tz.outputs.run == 'yes'
+        run: node updater/bundle.mjs dashboard site/index.html
+      - name: Versleutelen
+        if: steps.tz.outputs.run == 'yes'
+        env: { PW: '${{ secrets.DASHBOARD_PW }}' }
+        run: >
+          npx --yes staticrypt@3 site/index.html -p "$PW" --short --remember 30 -d site
+          --template-title "ROSC dashboard"
+          --template-instructions "Geef het wachtwoord in"
+          --template-button "Openen"
+          --template-placeholder "Wachtwoord"
+          --template-remember "Onthoud mij"
+          --template-error "Fout wachtwoord"
+      - name: Controle (geen onversleutelde data)
+        if: steps.tz.outputs.run == 'yes'
+        run: |
+          if grep -q "ROSC_META" site/index.html; then echo "::error::site/index.html is niet versleuteld"; exit 1; fi
+          ls -la site
+      - if: steps.tz.outputs.run == 'yes'
+        uses: actions/configure-pages@v5
+      - if: steps.tz.outputs.run == 'yes'
+        uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - if: steps.tz.outputs.run == 'yes'
+        id: deploy
+        uses: actions/deploy-pages@v4
