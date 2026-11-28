@@ -34,6 +34,9 @@ jobs:
         env: { PW: '${{ secrets.DASHBOARD_PW }}' }
         run: |
           if [ -z "$PW" ]; then echo "::error::Secret DASHBOARD_PW ontbreekt"; exit 1; fi
+          T="${PW#"${PW%%[![:space:]]*}"}"; T="${T%"${T##*[![:space:]]}"}"
+          echo "Lengte wachtwoord: ${#PW} tekens (zonder spaties/enters aan begin en eind: ${#T})"
+          if printf '%s' "$PW" | LC_ALL=C grep -q '[^ -~]'; then echo "Bevat tekens buiten gewone ASCII (bv. accenten of enter)"; fi
       - name: Data ophalen
         if: steps.tz.outputs.run == 'yes'
         run: node updater/build.mjs dashboard/data.js
@@ -43,14 +46,16 @@ jobs:
       - name: Versleutelen
         if: steps.tz.outputs.run == 'yes'
         env: { PW: '${{ secrets.DASHBOARD_PW }}' }
-        run: >
-          npx --yes staticrypt@3 site/index.html -p "$PW" --short --remember 30 -d site
-          --template-title "ROSC dashboard"
-          --template-instructions "Geef het wachtwoord in"
-          --template-button "Openen"
-          --template-placeholder "Wachtwoord"
-          --template-remember "Onthoud mij"
-          --template-error "Fout wachtwoord"
+        run: |
+          # spaties/enters aan begin en eind weghalen (vaak meegekopieerd bij plakken)
+          PW="${PW#"${PW%%[![:space:]]*}"}"; PW="${PW%"${PW##*[![:space:]]}"}"
+          npx --yes staticrypt@3 site/index.html -p "$PW" --short --remember 30 -d site \
+            --template-title "ROSC dashboard" \
+            --template-instructions "Geef het wachtwoord in" \
+            --template-button "Openen" \
+            --template-placeholder "Wachtwoord" \
+            --template-remember "Onthoud mij" \
+            --template-error "Fout wachtwoord"
       - name: Controle (geen onversleutelde data)
         if: steps.tz.outputs.run == 'yes'
         run: |
