@@ -23,7 +23,9 @@ jobs:
     steps:
       - name: Enkel om 23:00 Brussel (zomer- en wintertijd)
         id: tz
-        run: echo "run=$([ "$(TZ=Europe/Brussels date +%H)" = "23" ] || [ "${{ github.event_name }}" != "schedule" ] && echo yes || echo no)" >> $GITHUB_OUTPUT
+        run: |
+          h=$(TZ=Europe/Brussels date +%H)   # 23 of 00: ook een vertraagde run na middernacht telt
+          echo "run=$([ "$h" = "23" ] || [ "$h" = "00" ] || [ "${{ github.event_name }}" != "schedule" ] && echo yes || echo no)" >> $GITHUB_OUTPUT
       - if: steps.tz.outputs.run == 'yes'
         uses: actions/checkout@v7
       - if: steps.tz.outputs.run == 'yes'
