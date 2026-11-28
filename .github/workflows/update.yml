@@ -1,9 +1,10 @@
-﻿# Werkt het ROSC-dashboard elke zondag om 23:00 Belgische tijd bij en publiceert het
+﻿# Werkt het ROSC-dashboard elke zaterdag om 21:30 en zondag om 23:00 Belgische tijd bij en publiceert het
 # met wachtwoord (staticrypt) op GitHub Pages. De data komt nooit onversleuteld in de repository.
 name: ROSC dashboard update
 on:
   schedule:
-    - cron: '0 21,22 * * 0'    # 21:00 en 22:00 UTC; enkel draaien als het 23 uur is in Brussel
+    - cron: '30 19,20 * * 6'   # za 19:30 en 20:30 UTC; enkel draaien als het 21 of 22 uur is in Brussel
+    - cron: '0 21,22 * * 0'    # zo 21:00 en 22:00 UTC; enkel draaien als het 23 of 00 uur is in Brussel
   workflow_dispatch: {}
   push:
     branches: [main]
@@ -21,11 +22,17 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - name: Enkel om 23:00 Brussel (zomer- en wintertijd)
+      - name: Enkel za 21:30 en zo 23:00 Brussel (zomer- en wintertijd)
         id: tz
         run: |
-          h=$(TZ=Europe/Brussels date +%H)   # 23 of 00: ook een vertraagde run na middernacht telt
-          echo "run=$([ "$h" = "23" ] || [ "$h" = "00" ] || [ "${{ github.event_name }}" != "schedule" ] && echo yes || echo no)" >> $GITHUB_OUTPUT
+          d=$(TZ=Europe/Brussels date +%u); h=$(TZ=Europe/Brussels date +%H)   # %u: 6=za, 7=zo, 1=ma
+          ok=no
+          if [ "${{ github.event_name }}" != "schedule" ]; then ok=yes
+          elif [ "$d" = "6" ] && { [ "$h" = "21" ] || [ "$h" = "22" ]; }; then ok=yes
+          elif { [ "$d" = "7" ] && [ "$h" = "23" ]; } || { [ "$d" = "1" ] && [ "$h" = "00" ]; }; then ok=yes   # ook een vertraagde run na middernacht
+          fi
+          echo "Brussel: dag $d, uur $h -> run=$ok"
+          echo "run=$ok" >> $GITHUB_OUTPUT
       - if: steps.tz.outputs.run == 'yes'
         uses: actions/checkout@v7
       - if: steps.tz.outputs.run == 'yes'

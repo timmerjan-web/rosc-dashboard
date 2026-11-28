@@ -19,6 +19,8 @@
 
    De taak "ROSC dashboard update" draait dan elke zondag om 23:00. Stond de pc uit, dan draait ze zodra hij weer opstart.
 
+   Let op: sinds november 2026 draait de update online via GitHub Actions (zaterdag 21:30 en zondag 23:00, zie .github/workflows/update.yml) en is deze lokale taak niet meer nodig.
+
 ## Instellingen in build.mjs
 
 - `OVERTAL_SEC = 18`: venster voor over- en ondertal.

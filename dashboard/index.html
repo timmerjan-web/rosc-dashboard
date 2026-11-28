@@ -246,9 +246,10 @@ const PN=(window.ROSC_P||'').split(';');
 const META=window.ROSC_META||{season:'2026-27'};const X=window.ROSC_X||{};
 const updD=META.updated?new Date(META.updated):null;
 const updTxt=updD?'opgehaald op '+updD.toLocaleDateString('nl-BE',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Brussels'})+' om '+updD.toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels'}).replace(':','.')+' uur':'opgehaald van waterpolo-online';
-// Volgende geplande update: elke zondag om 23:00 Belgische tijd.
-const nb=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Brussels'}));let nd=(7-nb.getDay())%7;if(nd===0&&nb.getHours()>=23)nd=7;
-const nxD=new Date(nb.getFullYear(),nb.getMonth(),nb.getDate()+nd);const nxTxt=nxD.toLocaleDateString('nl-BE',{weekday:'short',day:'numeric',month:'short'})+' 23:00';
+// Volgende geplande update: zaterdag 21:30 of zondag 23:00 Belgische tijd, de eerstvolgende.
+const nb=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Brussels'}));let nx=null;
+for(const[dw,h,mi]of[[6,21,30],[0,23,0]]){const t=new Date(nb.getFullYear(),nb.getMonth(),nb.getDate()+((dw-nb.getDay()+7)%7),h,mi);if(t<=nb)t.setDate(t.getDate()+7);if(!nx||t<nx)nx=t}
+const nxTxt=nx.toLocaleDateString('nl-BE',{weekday:'short',day:'numeric',month:'short'})+' '+String(nx.getHours()).padStart(2,'0')+':'+String(nx.getMinutes()).padStart(2,'0');
 document.getElementById('upd').textContent='Seizoen '+META.season+(updD?' · laatste update '+updD.toLocaleDateString('nl-BE',{day:'numeric',month:'short',timeZone:'Europe/Brussels'})+' '+updD.toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels'}):'')+' · volgende update '+nxTxt;
 document.querySelectorAll('.updtxt').forEach(e=>e.textContent=updTxt);
 const TEAMS=[
