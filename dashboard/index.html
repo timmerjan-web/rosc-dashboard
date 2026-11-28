@@ -228,6 +228,12 @@ button.copy:hover{background:var(--soft)}
 <div class="scroll"><table><thead><tr><th>Datum</th><th>Tegenstander</th><th class="hide-s"></th><th class="n">Score</th><th></th></tr></thead><tbody id="sres"></tbody></table></div>
 <p class="note" id="snote"></p>
 </div></section>
+<section class="band"><div class="wrap">
+<h2>Samenvatting om te delen</h2>
+<p class="sub">Kopieer deze tekst voor een e-mail of bericht aan de trainer of de spelers.</p>
+<textarea id="stext" readonly rows="14" style="width:100%;box-sizing:border-box;font:inherit;font-size:15px;line-height:1.5;padding:12px;border-radius:10px;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit;resize:vertical"></textarea>
+<p style="margin-top:12px"><button class="btn" id="scopy" type="button">Kopieer samenvatting</button> <span id="scopied" class="sub" style="margin-left:8px"></span></p>
+</div></section>
 </div>
 <script src="data.js"></script>
 <script>
@@ -371,8 +377,28 @@ const renderScout=slug=>{
  document.getElementById('scards').innerHTML=C.join('')||'<p class="empty">Geen detailgegevens beschikbaar.</p>';
  document.getElementById('sres').innerHTML=R.map(r=>`<tr class="${r.rosc?'hl':''}"><td class="n">${esc(r.d)}</td><td>${esc(r.op)}</td><td class="hide-s">${r.ha==='T'?'thuis':'uit'}</td><td class="n"><b>${r.gf}-${r.ga}</b></td><td>${dot(r.r)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Nog geen wedstrijden gespeeld.</td></tr>';
  document.getElementById('snote').textContent='Bron: waterpolo-online.com, '+updTxt+'. Scouting gaat over het hele seizoen tot nu toe.';
+ // Samenvatting in tekstbullets om te kopiëren
+ const B=[];const ploeg=T?T[1]+' ('+T[2].split('|')[0]+')':'ROSC';
+ B.push(`Scouting ${s.opp}`,`Volgende tegenstander van ${ploeg}: ${longDate(s.date,s.time)}, ${s.ha==='T'?'thuis':'uit'} in ${s.pool}.`,'');
+ B.push(`• Bilan: ${W} gewonnen, ${G} gelijk, ${n-W-G} verloren (${n} wedstrijden)`);
+ if(n)B.push(`• Gemiddeld ${dec(GF/n)} goals gescoord en ${dec(GA/n)} tegen per wedstrijd`);
+ if(n)B.push(`• Vorm laatste ${Math.min(5,n)}: ${R.slice(0,5).map(r=>r.r).join(' ')}`);
+ if(h2h.length)B.push(`• Al tegen ROSC dit seizoen: ${h2h.map(r=>`${r.ga}-${r.gf}`).join(', ')} (ROSC eerst)`);
+ if(s.top.length)B.push(`• Topschutters: ${s.top.slice(0,3).map(p=>`${p[0]} (${p[1]} goals in ${p[4]} matchen)`).join(', ')}`);
+ if(s.dis.length)B.push(`• Vaak uitgesloten: ${s.dis.slice(0,3).map(p=>`${p[0]} (${p[2]}×)`).join(', ')}`);
+ if(s.has){
+  const pmax=s.pf.slice(0,np).indexOf(Math.max(...s.pf.slice(0,np))),amax=s.pa.slice(0,np).indexOf(Math.max(...s.pa.slice(0,np)));
+  B.push(`• Sterkste periode: P${pmax+1} (scoren ze het meest), zwakste: P${amax+1} (krijgen ze het meest tegen)`);
+  B.push(`• Hun overtal: ${pc(s.upG,s.exO)} benut, hun ondertal: ${pc(s.dnA,s.exR)} tegengoals. Discipline is belangrijk.`);
+  B.push(`• Slotfase (laatste 2 min): ${s.l2F} goals gescoord, ${s.l2A} tegen`);
+ }
+ B.push('',`Bron: ROSC-dashboard (waterpolo-online.com), ${updTxt}.`);
+ document.getElementById('stext').value=B.join('\n');document.getElementById('scopied').textContent='';
  return true;
 };
+document.getElementById('scopy').addEventListener('click',async()=>{const ta=document.getElementById('stext'),msg=document.getElementById('scopied');
+ try{await navigator.clipboard.writeText(ta.value)}catch(e){ta.focus();ta.select();try{document.execCommand('copy')}catch(_){}}
+ msg.textContent='Gekopieerd!';setTimeout(()=>msg.textContent='',2500)});
 const ST={};(window.ROSC_T||'').split('\n').filter(Boolean).forEach(l=>{const[c,nn,tbl,ev]=l.split('|');
  ST[c]={n:+nn,rows:tbl.split(';').map(r=>{const a=r.split('~');return{pos:+a[0],t:a[1],P:+a[2],G:+a[3],W:+a[4],D:+a[5],L:+a[6],F:+a[7],A:+a[8]}}),
  evo:Object.fromEntries(ev.split('^').map(e=>{const[tm,v]=e.split('=');return[tm,v?v.split(' ').map(x=>{const[l,pos,pt]=x.split(',');return{l,pos:+pos,p:+pt}}):[]]}))}});
