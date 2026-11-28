@@ -56,6 +56,15 @@ jobs:
             --template-placeholder "Wachtwoord" \
             --template-remember "Onthoud mij" \
             --template-error "Fout wachtwoord"
+      - name: Zelftest (ontsleutelen met het wachtwoord)
+        if: steps.tz.outputs.run == 'yes'
+        env: { PW: '${{ secrets.DASHBOARD_PW }}' }
+        run: |
+          PW="${PW#"${PW%%[![:space:]]*}"}"; PW="${PW%"${PW##*[![:space:]]}"}"
+          mkdir -p /tmp/check && cp site/index.html /tmp/check/
+          npx --yes staticrypt@3 /tmp/check/index.html --decrypt -p "$PW" -d /tmp/check/out
+          if grep -q "ROSC_META" /tmp/check/out/index.html; then echo "Zelftest OK: wachtwoord ontsleutelt de pagina"; else echo "::error::Zelftest mislukt"; exit 1; fi
+          rm -rf /tmp/check
       - name: Controle (geen onversleutelde data)
         if: steps.tz.outputs.run == 'yes'
         run: |
