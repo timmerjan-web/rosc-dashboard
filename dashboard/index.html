@@ -109,7 +109,14 @@ td .scr{display:block;color:var(--mut);font-size:13px;line-height:1.4;margin-top
 .rep .score.v{color:var(--loss)}.rep .score.g{color:var(--mut)}
 button.copy{font:600 15px Inter,sans-serif;min-height:44px;padding:8px 16px;border-radius:8px;border:2px solid var(--win);background:transparent;color:var(--ink);cursor:pointer}
 button.copy:hover{background:var(--soft)}
-#spelerv[hidden]{display:none}
+#spelerv[hidden],#spelersv[hidden]{display:none}
+.filters{display:flex;flex-wrap:wrap;gap:12px 18px;margin-top:20px;align-items:flex-end}
+.filters label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#cfe5e3}
+table.sortable th[data-k]{cursor:pointer;user-select:none;white-space:nowrap}
+table.sortable th[data-k]:hover{color:var(--ink)}
+table.sortable th.on{color:var(--ink)}
+.bar-top .btn{min-height:44px}
+@media(max-width:600px){.bar-top{padding-top:6px;padding-bottom:6px}.bar-top .wrap{gap:6px 8px}.bar-top img{width:34px}.brand{flex:1 1 calc(100% - 50px)}.brand small{font-size:12px}.bar-top select{flex:1 1 0;min-height:40px;padding:4px 28px 4px 8px;font-size:15px}.bar-top .btn{min-height:40px;padding:4px 10px;font-size:14px}}
 .psearch{font:16px Inter,sans-serif;padding:8px 12px;min-height:44px;border:2px solid var(--lime);border-radius:8px;background:#fff;color:#062c38;width:13em;max-width:100%}
 .psearch:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
 a.pl{color:inherit;text-decoration:none;border-bottom:1px dotted var(--mut)}
@@ -125,8 +132,7 @@ tr.cur td{font-weight:600}
 <div class="brand">ROSC Oostende waterpolo<small id="upd">Seizoen 2026-27</small></div>
 <label for="team" class="hide-s" style="font-size:14px;color:#b9d6d6">Ploeg</label>
 <select id="team"></select>
-<input id="psearch" class="psearch" type="search" list="plist" placeholder="Zoek speler" aria-label="Zoek speler (ook ex-spelers)" autocomplete="off">
-<datalist id="plist"></datalist>
+<a class="btn" href="#spelers" id="plink">Spelersdashboard</a>
 </div></div>
 
 <div id="teamv">
@@ -249,6 +255,25 @@ tr.cur td{font-weight:600}
 <p class="sub">Kopieer deze tekst voor een e-mail of bericht aan de trainer of de spelers.</p>
 <textarea id="stext" readonly rows="14" style="width:100%;box-sizing:border-box;font:inherit;font-size:15px;line-height:1.5;padding:12px;border-radius:10px;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit;resize:vertical"></textarea>
 <p style="margin-top:12px"><button class="btn" id="scopy" type="button">Kopieer samenvatting</button> <span id="scopied" class="sub" style="margin-left:8px"></span></p>
+</div></section>
+</div>
+<div id="spelersv" hidden>
+<header class="band hero"><div class="wrap">
+<p><a class="btn ghost" id="lback" href="#">Terug naar de ploeg</a></p>
+<h1 id="ltitle" style="margin-top:14px">Spelersdashboard</h1>
+<p id="llede"></p>
+<div class="filters">
+<label>Seizoen<select id="fseason"></select></label>
+<label>Ploeg<select id="fteam"></select></label>
+<label>Zoek speler<input id="psearch" class="psearch" type="search" list="plist" placeholder="Naam (ook ex-spelers)" autocomplete="off"></label>
+<datalist id="plist"></datalist>
+</div>
+</div></header>
+<section class="band"><div class="wrap">
+<p class="sub" id="lsub"></p>
+<div class="scroll"><table class="sortable"><thead id="lhead"></thead><tbody id="lbody"></tbody></table></div>
+<p style="margin-top:16px"><button class="btn" id="lcopy" type="button">Kopieer top 10</button> <span id="lcopied" class="sub" style="margin-left:8px"></span></p>
+<p class="note" id="lnote"></p>
 </div></section>
 </div>
 <div id="spelerv" hidden>
@@ -560,7 +585,9 @@ const drawPG=()=>{const s=document.getElementById('pgoals'),d=DRAW.pgoals;if(!d)
  s.innerHTML=h+`<line x1="${ml}" x2="${W-ml}" y1="${H-mb}" y2="${H-mb}" stroke="var(--rule)"/>`};
 new ResizeObserver(()=>drawPG()).observe(document.getElementById('pgoals').parentElement);
 const renderPlayer=slug=>{const q=pBySlug[slug];if(!q)return false;
- const pb=document.getElementById('pback');pb.href='#'+lastTeam;pb.textContent=lastTeam?'Terug naar '+(TEAMS.find(t=>t[0]===lastTeam)||[,'de ploeg'])[1]:'Terug naar het overzicht';
+ const pb=document.getElementById('pback');
+ if(lastView==='spelers'){pb.href='#spelers';pb.textContent='Terug naar het spelersdashboard'}
+ else{pb.href='#'+lastTeam;pb.textContent=lastTeam?'Terug naar '+(TEAMS.find(t=>t[0]===lastTeam)||[,'de ploeg'])[1]:'Terug naar het overzicht'}
  const R=seasonRows(q);const mp=R.reduce((a,r)=>a+r.mp,0),g=R.reduce((a,r)=>a+r.g,0),o=R.reduce((a,r)=>a+r.o,0),pen=R.reduce((a,r)=>a+r.pen,0);
  const first=R[0]?R[0].s:META.season,active=!!q.cur.length;
  document.getElementById('ptitle').textContent=q.n;
@@ -595,7 +622,46 @@ const renderPlayer=slug=>{const q=pBySlug[slug];if(!q)return false;
 document.getElementById('pcopy').addEventListener('click',async()=>{const ta=document.getElementById('ptext'),msg=document.getElementById('pcopied');
  try{await navigator.clipboard.writeText(ta.value)}catch(e){ta.focus();ta.select();try{document.execCommand('copy')}catch(_){}}
  msg.textContent='Gekopieerd!';setTimeout(()=>msg.textContent='',2500)});
-const route=()=>{const h=location.hash.slice(1);const tv=document.getElementById('teamv'),sv=document.getElementById('scoutv');const vv=document.getElementById('verslagv');vv.hidden=true;const pv=document.getElementById('spelerv');pv.hidden=true;
+// ---------- Spelersdashboard (#spelers) ----------
+let lastView='';
+const fS=document.getElementById('fseason'),fT=document.getElementById('fteam');
+const SEAS=[META.season,...(PH.seasons||[]).slice().reverse()];
+fS.innerHTML=SEAS.map((s,i)=>`<option value="${s}">${i?s:'Dit seizoen ('+s+')'}</option>`).join('')+'<option value="all">All time (alle seizoenen)</option>';
+const LS={k:'g',dir:-1};
+const COLS=[['n','Speler',0],['t','Ploeg(en)',0],['ns','Seizoenen',1],['mp','Matchen',1],['g','Goals',1],['gpm','Goals/match',1],['o','Uitsl.',1],['opm','Uitsl./match',1],['pen','Strafworpfouten',1]];
+const fillTeams=keep=>{const s=fS.value;let opts=[];
+ if(s===META.season)opts=TEAMS.filter(t=>M.some(m=>m.key===t[2]&&m.players.length)).map(t=>[t[0],t[1]]);
+ else if(s!=='all'){const L=new Set();for(const q of PLIST){const z=q.hist[s];if(z)z[0].split(', ').forEach(x=>L.add(x))}opts=[...L].sort((a,b)=>a.localeCompare(b,'nl',{numeric:true})).map(x=>[x,x])}
+ fT.innerHTML='<option value="">Alle ploegen</option>'+opts.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');fT.disabled=s==='all';
+ if(keep&&opts.some(o=>o[0]===keep))fT.value=keep};
+const listRows=()=>{const s=fS.value,t=fT.value,R=[];
+ for(const q of PLIST){let r=null;
+  if(s===META.season){const C=q.cur.filter(c=>!t||c.m.key===(TEAMS.find(x=>x[0]===t)||[])[2]);if(C.length)r={mp:C.length,g:C.reduce((a,c)=>a+c.p.g,0),o:C.reduce((a,c)=>a+c.p.o,0),pen:C.reduce((a,c)=>a+c.p.pen,0),t:[...new Set(C.map(c=>tname(c.m.key)))].join(', '),ns:1}}
+  else if(s==='all'){const SR=seasonRows(q);if(SR.length)r={mp:SR.reduce((a,x)=>a+x.mp,0),g:SR.reduce((a,x)=>a+x.g,0),o:SR.reduce((a,x)=>a+x.o,0),pen:SR.reduce((a,x)=>a+x.pen,0),t:SR[0].s+' – '+SR[SR.length-1].s,ns:SR.length}}
+  else{const z=q.hist[s];if(z&&(!t||z[0].split(', ').includes(t)))r={mp:z[1],g:z[2],o:z[3],pen:z[4],t:z[0],ns:1}}
+  if(r&&r.mp){r.q=q;r.n=q.n;r.gpm=r.g/r.mp;r.opm=r.o/r.mp;R.push(r)}}
+ R.sort((a,b)=>{const x=a[LS.k],y=b[LS.k];return(typeof x==='string'?x.localeCompare(y,'nl'):(x-y))*LS.dir||b.g-a.g||a.n.localeCompare(b.n,'nl')});return R};
+const renderList=()=>{const s=fS.value,R=listRows(),all=s==='all';
+ const cols=COLS.filter(c=>c[0]!=='ns'||all);
+ document.getElementById('lhead').innerHTML='<tr><th class="n">#</th>'+cols.map(c=>`<th data-k="${c[0]}" class="${c[2]?'n':''} ${LS.k===c[0]?'on':''} ${c[0]==='t'||c[0]==='opm'||c[0]==='pen'?'hide-s':''}" title="Klik om te sorteren">${c[1]}${LS.k===c[0]?(LS.dir<0?' ▼':' ▲'):''}</th>`).join('')+'</tr>';
+ const fmt=(r,k)=>k==='gpm'||k==='opm'?dec(r[k]):k==='n'?`<a class="pl" href="#speler-${r.q.k.replace(/ /g,'-')}">${esc(r.n)}</a>`:k==='t'?`<small>${esc(r.t)}</small>`:k==='g'?`<b>${r.g}</b>`:esc(r[k]);
+ document.getElementById('lbody').innerHTML=R.map((r,i)=>'<tr><td class="n">'+(i+1)+'</td>'+cols.map(c=>`<td class="${c[2]?'n':''} ${c[0]==='t'||c[0]==='opm'||c[0]==='pen'?'hide-s':''}">${fmt(r,c[0])}</td>`).join('')+'</tr>').join('')||'<tr><td colspan="10" class="empty">Geen spelers voor deze keuze.</td></tr>';
+ const tl=fT.value?fT.options[fT.selectedIndex].text:'alle ploegen';
+ document.getElementById('lsub').textContent=`${R.length} spelers · ${all?'alle seizoenen samen':'seizoen '+s} · ${all?'alle ploegen':tl}. Klik op een kolomkop om te sorteren, op een naam voor het spelerspaspoort.`;
+ document.getElementById('llede').textContent=`Cijfers van alle ROSC-spelers, ook ex-spelers. Kies een seizoen en een ploeg, of zoek een naam.`;
+ document.getElementById('lnote').textContent=s===META.season?'Dit seizoen: cijfers per gekozen ploeg.':all?'All time: alle seizoenen sinds 2016-17 samen, alleen wedstrijden met een digitaal wedstrijdformulier.':'Vorige seizoenen: bij een gekozen ploeg zie je de spelers die in die ploeg speelden, met hun cijfers over het hele seizoen (alle ploegen samen).';
+ const top=R.slice(0,10),lbl=COLS.find(c=>c[0]===LS.k)[1].toLowerCase();
+ LIST_TXT=[`Top ${top.length} ROSC-spelers, ${all?'all time':'seizoen '+s}${fT.value&&!all?', '+tl:''} (gesorteerd op ${lbl})`,'',...top.map((r,i)=>`${i+1}. ${r.n}: ${r.g} goals in ${r.mp} matchen (${dec(r.gpm)} per match), ${r.o} uitsluitingen`),'',`Bron: ROSC-dashboard (waterpolo-online.com), ${updTxt}.`].join('\n')};
+let LIST_TXT='';
+document.getElementById('lhead').addEventListener('click',e=>{const th=e.target.closest('th[data-k]');if(!th)return;const k=th.dataset.k;if(LS.k===k)LS.dir*=-1;else{LS.k=k;LS.dir=(k==='n'||k==='t')?1:-1}renderList()});
+fS.addEventListener('change',()=>{fillTeams(fT.value);renderList()});fT.addEventListener('change',renderList);
+document.getElementById('lcopy').addEventListener('click',async()=>{const msg=document.getElementById('lcopied');try{await navigator.clipboard.writeText(LIST_TXT);msg.textContent='Gekopieerd!'}catch(e){msg.textContent='Kopiëren lukte niet'}setTimeout(()=>msg.textContent='',2500)});
+let listInit=false;
+const renderSpelers=()=>{if(!listInit){fS.value=META.season;fillTeams(lastTeam);listInit=true}
+ const lb=document.getElementById('lback');lb.href='#'+lastTeam;lb.textContent=lastTeam?'Terug naar '+(TEAMS.find(t=>t[0]===lastTeam)||[,'de ploeg'])[1]:'Terug naar het overzicht';renderList()};
+const route=()=>{const h=location.hash.slice(1);const tv=document.getElementById('teamv'),sv=document.getElementById('scoutv');const vv=document.getElementById('verslagv');vv.hidden=true;const pv=document.getElementById('spelerv');pv.hidden=true;const lv=document.getElementById('spelersv');lv.hidden=true;
+ if(h==='spelers'){tv.hidden=true;sv.hidden=true;lv.hidden=false;lastView='spelers';renderSpelers();sel.value=lastTeam;window.scrollTo(0,0);return}
+ if(!h.startsWith('speler-'))lastView='';
  if(h.startsWith('speler-')&&renderPlayer(h.slice(7))){tv.hidden=true;sv.hidden=true;pv.hidden=false;sel.value=lastTeam;window.scrollTo(0,0);drawPG();return}
  if((h==='verslag'||h.startsWith('verslag-'))&&renderVerslag(h)){tv.hidden=true;sv.hidden=true;vv.hidden=false;const sl=h.slice(8);sel.value=TEAMS.some(t=>t[0]===sl)?sl:'';window.scrollTo(0,0);return}
 
