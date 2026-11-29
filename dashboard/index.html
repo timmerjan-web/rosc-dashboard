@@ -309,6 +309,8 @@ const byKey=Object.fromEntries(TEAMS.map(t=>[t[2],t]));
 const tname=k=>(byKey[k]||[,k.split('|')[1]])[1];
 const pkey=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z]+/g,' ').trim().split(' ').filter(Boolean).sort().join(' ');
 const pslug=n=>pkey(n).replace(/ /g,'-');
+// Koppellijst (tikfouten in namen) ook op het huidige seizoen toepassen.
+{const AL=(window.ROSC_H||{}).alias||{};PN.forEach((n,i)=>{const t=AL[pkey(n)];if(t)PN[i]=t[1]})}
 const M=(window.ROSC_M||'').split('\n').filter(Boolean).map(l=>{const[dd,c,tm,op,gf,ga,ha,st,pl]=l.split('|');const d=dd.slice(0,5);
  let pp=null,x=null;if(st){const a=st.split('/');pp=[a[0].split(',').map(Number),a[1].split(',').map(Number)];x=a[2].split(',').map(Number)}
  const players=pl?pl.split(' ').map(z=>{const[i,g,o,pen,def]=z.split(':').map(Number);return{n:PN[i]||'?',g:g||0,o:o||0,pen:pen||0,def:def||0}}):[];
@@ -546,7 +548,7 @@ const pBySlug=Object.fromEntries(PLIST.map(q=>[q.k.replace(/ /g,'-'),q]));
 let lastTeam='';
 document.getElementById('plist').innerHTML=PLIST.map(q=>`<option value="${esc(q.n)}"></option>`).join('');
 const ps=document.getElementById('psearch');
-const goPlayer=()=>{const v=ps.value.trim();if(!v)return;const k=pkey(v);const q=PLY[k]||PLIST.find(x=>x.k.includes(k));if(q){location.hash='speler-'+q.k.replace(/ /g,'-');ps.value='';ps.blur()}};
+const goPlayer=()=>{const v=ps.value.trim();if(!v)return;const k=pkey(v);const q=PLIST.find(x=>x.n===v)||PLY[k]||PLIST.find(x=>x.k.includes(k));if(q){location.hash='speler-'+q.k.replace(/ /g,'-');ps.value='';ps.blur()}};
 ps.addEventListener('change',goPlayer);ps.addEventListener('keydown',e=>{if(e.key==='Enter')goPlayer()});
 const seasonRows=q=>{const R=[];for(const s of PH.seasons||[]){const z=q.hist[s];if(z)R.push({s,teams:z[0],mp:z[1],g:z[2],o:z[3],pen:z[4]})}
  if(q.cur.length){const t=[...new Set(q.cur.map(c=>tname(c.m.key)))].join(', ');R.push({s:META.season,teams:t,mp:q.cur.length,g:q.cur.reduce((a,c)=>a+c.p.g,0),o:q.cur.reduce((a,c)=>a+c.p.o,0),pen:q.cur.reduce((a,c)=>a+c.p.pen,0),cur:true})}
