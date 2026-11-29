@@ -47,7 +47,8 @@ const toDate = (d, t = '00:00') => { const [dd, mm, yy] = d.split('-').map(Numbe
 const roscName = s => s.replace(/^Oostende /, '');
 const matches = (filter, state, sort = 'date.desc|time.desc') =>
   get(`/2.0/matches${q({ ...filter, gameState: state, pilot: true })}&sort=${sort}`);
-const detail = id => get(`/2.0/matches/${id}`).then(a => a[0]);
+const DET = new Map();   // matchdetails maar één keer ophalen
+const detail = id => { if (!DET.has(id)) DET.set(id, get(`/2.0/matches/${id}`).then(a => a[0])); return DET.get(id); };
 
 // Analyse van één wedstrijd vanuit één kant ('HOME' of 'AWAY').
 function analyse(m, side) {
@@ -199,7 +200,34 @@ async function build() {
     T.push([c, st.length, tbl, ev].join('|'));
   }
 
-  // 5. data.js samenstellen
+  // 5. Spelersklassementen over de hele reeks (alle ploegen), per competitie van een ROSC-ploeg
+  const L = {};
+  for (const dep of deps) {
+    const c = short(rteams.find(t => t.departmentId === dep).departmentName);
+    let ms; try { ms = await get(`/2.0/matches${q({ departmentId: dep, seasonId: S, gameState: 'PLAYED', pilot: true })}`); } catch { continue; }
+    ms = ms.filter(m => m.matchReport !== 'LIVE');
+    if (!ms.length) continue;
+    const ds = (await mapLimit(ms, 6, m => detail(m.id).catch(() => null))).filter(Boolean);
+    const P = {}; let cnt = 0;
+    for (const m of ds) {
+      const acts = (m.actions || []).filter(a => !a.deleted); if (!acts.length) continue; cnt++;
+      const parts = {}; (m.participants || []).forEach(p => parts[p.id] = p);
+      const tm = side => (side === 'HOME' ? m.homeTeam : m.awayTeam).replace(/\s+/g, ' ').trim();
+      const rosc = side => (side === 'HOME' ? m.homeClubId : m.awayClubId) === CLUB;
+      const R = p => { const k = nm(p.name) + '|' + tm(p.team); return P[k] = P[k] || { n: nm(p.name), t: roscName(tm(p.team)), r: rosc(p.team) ? 1 : 0, mp: 0, g: 0, o: 0, pen: 0 }; };
+      (m.participants || []).filter(p => p.played && p.capNumber > 0).forEach(p => R(p).mp++);
+      for (const a of acts) { const p = parts[a.personId]; if (!p) continue; const r = R(p);
+        if (a.action === 'GOAL') r.g++; else if (/^(OUT|OUTDEF|OUTPENALTY|BRUT)$/.test(a.action)) r.o++; else if (a.action === 'PENALTY') r.pen++; }
+    }
+    const all = Object.values(P).filter(r => r.mp);
+    const keep = new Set();
+    for (const k of ['g', 'o', 'pen']) all.filter(r => r[k]).sort((a, b) => b[k] - a[k]).slice(0, 40).forEach(r => keep.add(r));
+    all.filter(r => r.mp >= 3).sort((a, b) => b.g / b.mp - a.g / a.mp).slice(0, 40).forEach(r => keep.add(r));
+    all.filter(r => r.r).forEach(r => keep.add(r));
+    L[c] = { n: cnt, tot: ms.length, rows: [...keep].map(r => [r.n, r.t, r.r, r.mp, r.g, r.o, r.pen]) };
+  }
+
+  // 6. data.js samenstellen
   const bt = s => s.replace(/`/g, "'").replace(/\$\{/g, '$ {');
   return [
     `window.ROSC_META=${JSON.stringify({ updated: now.toISOString(), season: sLabel })};`,
@@ -207,7 +235,8 @@ async function build() {
     `window.ROSC_P=${JSON.stringify(pn.join(';'))};`,
     'window.ROSC_M=`' + bt(M.join('\n')) + '`;',
     'window.ROSC_S=`' + bt(SC.join('\n')) + '`;',
-    'window.ROSC_T=`' + bt(T.join('\n')) + '`;', ''
+    'window.ROSC_T=`' + bt(T.join('\n')) + '`;',
+    `window.ROSC_L=${JSON.stringify(L).replace(/<\//g, '<\\/')};`, ''
   ].join('\n');
 }
 
