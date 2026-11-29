@@ -18,9 +18,8 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    outputs:
+      run: ${{ steps.tz.outputs.run }}
     steps:
       - name: Enkel za 21:30 en zo 23:00 Brussel (zomer- en wintertijd)
         id: tz
@@ -85,6 +84,14 @@ jobs:
       - if: steps.tz.outputs.run == 'yes'
         uses: actions/upload-pages-artifact@v5
         with: { path: site }
-      - if: steps.tz.outputs.run == 'yes'
-        id: deploy
+  # Publiceren in een aparte job: zo is het geüploade artifact zeker beschikbaar.
+  deploy:
+    needs: update
+    if: needs.update.outputs.run == 'yes'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
         uses: actions/deploy-pages@v5
