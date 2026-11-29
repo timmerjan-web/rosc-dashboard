@@ -109,6 +109,14 @@ td .scr{display:block;color:var(--mut);font-size:13px;line-height:1.4;margin-top
 .rep .score.v{color:var(--loss)}.rep .score.g{color:var(--mut)}
 button.copy{font:600 15px Inter,sans-serif;min-height:44px;padding:8px 16px;border-radius:8px;border:2px solid var(--win);background:transparent;color:var(--ink);cursor:pointer}
 button.copy:hover{background:var(--soft)}
+#spelerv[hidden]{display:none}
+.psearch{font:16px Inter,sans-serif;padding:8px 12px;min-height:44px;border:2px solid var(--lime);border-radius:8px;background:#fff;color:#062c38;width:13em;max-width:100%}
+.psearch:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+a.pl{color:inherit;text-decoration:none;border-bottom:1px dotted var(--mut)}
+a.pl:hover{border-bottom-style:solid}
+.copytext{width:100%;box-sizing:border-box;font:inherit;font-size:15px;line-height:1.5;padding:12px;border-radius:10px;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit;resize:vertical}
+tr.cur td{font-weight:600}
+@media(max-width:600px){.psearch{width:100%}}
 </style>
 </head>
 <body>
@@ -117,6 +125,8 @@ button.copy:hover{background:var(--soft)}
 <div class="brand">ROSC Oostende waterpolo<small id="upd">Seizoen 2026-27</small></div>
 <label for="team" class="hide-s" style="font-size:14px;color:#b9d6d6">Ploeg</label>
 <select id="team"></select>
+<input id="psearch" class="psearch" type="search" list="plist" placeholder="Zoek speler" aria-label="Zoek speler (ook ex-spelers)" autocomplete="off">
+<datalist id="plist"></datalist>
 </div></div>
 
 <div id="teamv">
@@ -241,7 +251,41 @@ button.copy:hover{background:var(--soft)}
 <p style="margin-top:12px"><button class="btn" id="scopy" type="button">Kopieer samenvatting</button> <span id="scopied" class="sub" style="margin-left:8px"></span></p>
 </div></section>
 </div>
+<div id="spelerv" hidden>
+<header class="band hero"><div class="wrap">
+<p><a class="btn ghost" id="pback" href="#">Terug naar de ploeg</a></p>
+<h1 id="ptitle" style="margin-top:14px"></h1>
+<p id="plede"></p>
+<div class="kpis" id="pkpis"></div>
+</div></header>
+<section class="band"><div class="wrap">
+<h2>Loopbaan bij ROSC</h2>
+<p class="sub" id="pcsub"></p>
+<div class="scroll"><table><thead><tr><th>Seizoen</th><th>Ploegen</th><th class="n">Matchen</th><th class="n">Goals</th><th class="n">Per match</th><th class="n">Uitsl.</th><th class="n hide-s">Strafw.</th></tr></thead><tbody id="pcar"></tbody></table></div>
+</div></section>
+<section class="band alt" id="pcurwrap"><div class="wrap grid2">
+<div>
+<h2>Goals per match dit seizoen</h2>
+<p class="sub" id="pgsub"></p>
+<div class="fig"><svg id="pgoals" role="img" aria-label="Goals per match dit seizoen"></svg></div>
+</div>
+<div>
+<h2>Laatste 5 matchen</h2>
+<p class="sub" id="plsub"></p>
+<div class="scroll"><table><thead><tr><th>Datum</th><th>Tegenstander</th><th class="n">Score</th><th class="n">Goals</th><th class="n">Uitsl.</th></tr></thead><tbody id="plast"></tbody></table></div>
+<div class="cards" id="pcards" style="margin-top:18px"></div>
+</div>
+</div></section>
+<section class="band"><div class="wrap">
+<h2>Samenvatting om te delen</h2>
+<p class="sub">Kopieer deze tekst voor een e-mail of bericht.</p>
+<textarea id="ptext" class="copytext" readonly rows="11"></textarea>
+<p style="margin-top:12px"><button class="btn" id="pcopy" type="button">Kopieer samenvatting</button> <span id="pcopied" class="sub" style="margin-left:8px"></span></p>
+<p class="note">Bron: waterpolo-online.com. Spelerscijfers komen uit wedstrijden met een digitaal wedstrijdformulier; vóór 2018 werden de meeste wedstrijden op papier bijgehouden. Spelers worden op naam gekoppeld over de seizoenen heen; een anders gespelde naam kan als aparte speler verschijnen.</p>
+</div></section>
+</div>
 <script src="data.js"></script>
+<script src="history.js"></script>
 <script>
 {
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -263,6 +307,8 @@ const TEAMS=[
  ['u18','U18','ROSC|U18','Jeugd'],['u16-1','U16 Afd. 1','ROSC A|U16 1','Jeugd'],['u16-2a','U16 Afd. 2A','ROSC B|U16 2A','Jeugd'],['u14-1','U14 Afd. 1','ROSC A|U14 1','Jeugd'],['u14-2b','U14 Afd. 2B','ROSC B|U14 2B','Jeugd'],['u12-a','U12 A-ploeg','ROSC A|U12','Jeugd'],['u12-b','U12 B-ploeg','ROSC B|U12','Jeugd']];
 const byKey=Object.fromEntries(TEAMS.map(t=>[t[2],t]));
 const tname=k=>(byKey[k]||[,k.split('|')[1]])[1];
+const pkey=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z]+/g,' ').trim().split(' ').filter(Boolean).sort().join(' ');
+const pslug=n=>pkey(n).replace(/ /g,'-');
 const M=(window.ROSC_M||'').split('\n').filter(Boolean).map(l=>{const[dd,c,tm,op,gf,ga,ha,st,pl]=l.split('|');const d=dd.slice(0,5);
  let pp=null,x=null;if(st){const a=st.split('/');pp=[a[0].split(',').map(Number),a[1].split(',').map(Number)];x=a[2].split(',').map(Number)}
  const players=pl?pl.split(' ').map(z=>{const[i,g,o,pen,def]=z.split(':').map(Number);return{n:PN[i]||'?',g:g||0,o:o||0,pen:pen||0,def:def||0}}):[];
@@ -285,7 +331,7 @@ const nextHTML=(sc,T)=>{const loc=sc.ha==='T'?'thuis':'uit';return `<div class="
 const card=(h,lead,p)=>`<div class="card"><h3>${esc(h)}</h3><div class="lead">${esc(lead)}</div><p>${p}</p></div>`;
 
 const renderTeam=()=>{
- const slug=sel.value;const T=TEAMS.find(t=>t[0]===slug);
+ const slug=sel.value;const T=TEAMS.find(t=>t[0]===slug);lastTeam=slug;
  const all=M.filter(m=>!T||m.key===T[2]);const real=all.filter(m=>m.r!=='I');const dm=real.filter(m=>m.x);
  const n=real.length,W=real.filter(m=>m.r==='W').length,G=real.filter(m=>m.r==='G').length,V=n-W-G;
  const GF=real.reduce((a,m)=>a+m.gf,0),GA=real.reduce((a,m)=>a+m.ga,0);
@@ -310,7 +356,7 @@ const renderTeam=()=>{
   L.innerHTML=real.map(m=>{const d=m.gf-m.ga;const w=Math.abs(d)/mx*50;return `<div class="row" style="cursor:default"><span><b>${esc(m.op)}</b><small>${esc(m.d)}, ${m.ha==='T'?'thuis':'uit'}</small></span><span style="position:relative;height:22px"><span style="position:absolute;left:50%;top:0;bottom:0;border-left:1px solid var(--rule)"></span><i class="${m.r.toLowerCase()}" style="position:absolute;top:3px;height:16px;border-radius:3px;${d>=0?'left:50%':'right:50%'};width:${Math.max(w,1)}%"></i></span><span class="num"><b>${m.gf}-${m.ga}</b></span></div>`}).join('')||'<p class="empty">Nog geen wedstrijden.</p>';}
  document.getElementById('scsub').textContent=`Op basis van ${dm.length} van de ${n} wedstrijden met een digitaal wedstrijdformulier.${T?'':' Wie in meerdere ploegen speelt, telt alles op.'}`;
  const gm=sc[0]?sc[0].g:1;
- document.getElementById('scorers').innerHTML=sc.map((p,i)=>`<div class="sc"><div class="rk">${i+1}</div><div><b>${esc(p.n)}</b><small>${T?`${p.mp} wedstr., ${dec(p.g/p.mp)} per match`:esc([...p.teams].join(', '))}</small></div><div><div class="b${i<3?' top':''}" style="width:${p.g/gm*100}%"></div></div><div class="num"><b>${p.g}</b></div></div>`).join('')||'<p class="empty">Geen doelpuntenmakers bekend: deze wedstrijden werden op papier bijgehouden.</p>';
+ document.getElementById('scorers').innerHTML=sc.map((p,i)=>`<div class="sc"><div class="rk">${i+1}</div><div><b><a class="pl" href="#speler-${pslug(p.n)}">${esc(p.n)}</a></b><small>${T?`${p.mp} wedstr., ${dec(p.g/p.mp)} per match`:esc([...p.teams].join(', '))}</small></div><div><div class="b${i<3?' top':''}" style="width:${p.g/gm*100}%"></div></div><div class="num"><b>${p.g}</b></div></div>`).join('')||'<p class="empty">Geen doelpuntenmakers bekend: deze wedstrijden werden op papier bijgehouden.</p>';
  // coach corner
  document.getElementById('csub').textContent=dm.length?`Trends uit ${dm.length} wedstrijden met een digitaal wedstrijdformulier${T?'':', alle ploegen samen'}.`:'Nog geen wedstrijden met een digitaal wedstrijdformulier.';
  const C=[];
@@ -340,7 +386,7 @@ const renderTeam=()=>{
  perChart('perT',pT.F,pT.A,np);perChart('perU',pU.F,pU.A,np);
  // discipline
  const ds=PL.filter(p=>p.o||p.pen).sort((a,b)=>b.o-a.o||b.pen-a.pen);
- document.getElementById('disc').innerHTML=ds.map(p=>`<tr><td>${esc(p.n)}</td><td class="n"><b>${p.o}</b></td><td class="n">${dec(p.o/p.mp)}</td><td class="n">${p.pen}</td><td class="n">${p.def||''}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Geen gegevens.</td></tr>';
+ document.getElementById('disc').innerHTML=ds.map(p=>`<tr><td><a class="pl" href="#speler-${pslug(p.n)}">${esc(p.n)}</a></td><td class="n"><b>${p.o}</b></td><td class="n">${dec(p.o/p.mp)}</td><td class="n">${p.pen}</td><td class="n">${p.def||''}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Geen gegevens.</td></tr>';
  // facts
  const F=[];
  const bw=real.slice().sort((a,b)=>(b.gf-b.ga)-(a.gf-a.ga))[0];
@@ -488,7 +534,67 @@ const renderStand=T=>{const sth=document.getElementById('sth'),stb=document.getE
 const renderLast=T=>{const lb=document.getElementById('lastbox');
  if(!T){const L=lastWeekend();const W=L.filter(m=>m.r==='W').length,G=L.filter(m=>m.r==='G').length;lb.innerHTML=L.length?`<div class="last"><span>Voorbije speeldag</span><b>wonnen we ${W} van de ${L.length} wedstrijden${G?`, ${G} gelijk`:''}</b><a class="btn" href="#verslag">Lees de verslagen</a></div>`:'';return}
  const m=M.find(x=>x.key===T[2]&&x.r!=='I');lb.innerHTML=m?`<div class="last"><span>Vorige wedstrijd</span><b>${m.r==='W'?'gewonnen':m.r==='G'?'gelijk':'verloren'} ${m.gf}-${m.ga} tegen ${esc(m.op)}</b><span>(${esc(m.d)})</span><a class="btn" href="#verslag-${T[0]}">Lees het verslag</a></div>`:''};
-const route=()=>{const h=location.hash.slice(1);const tv=document.getElementById('teamv'),sv=document.getElementById('scoutv');const vv=document.getElementById('verslagv');vv.hidden=true;
+// ---------- Spelerspaspoort ----------
+// Spelers worden op naam gekoppeld: zonder accenten/hoofdletters, woorden gesorteerd (zelfde als updater/history.mjs).
+const PH=window.ROSC_H||{seasons:[],info:{},p:{}};
+const PLY={};
+const plyOf=(k,n)=>PLY[k]=PLY[k]||{k,n,hist:{},cur:[]};
+for(const[k,v]of Object.entries(PH.p||{}))plyOf(k,v.n).hist=v.s;
+for(const m of M)for(const p of m.players){const q=plyOf(pkey(p.n),p.n);q.n=p.n;q.cur.push({m,p})}
+const PLIST=Object.values(PLY).sort((a,b)=>a.n.localeCompare(b.n,'nl'));
+const pBySlug=Object.fromEntries(PLIST.map(q=>[q.k.replace(/ /g,'-'),q]));
+let lastTeam='';
+document.getElementById('plist').innerHTML=PLIST.map(q=>`<option value="${esc(q.n)}"></option>`).join('');
+const ps=document.getElementById('psearch');
+const goPlayer=()=>{const v=ps.value.trim();if(!v)return;const k=pkey(v);const q=PLY[k]||PLIST.find(x=>x.k.includes(k));if(q){location.hash='speler-'+q.k.replace(/ /g,'-');ps.value='';ps.blur()}};
+ps.addEventListener('change',goPlayer);ps.addEventListener('keydown',e=>{if(e.key==='Enter')goPlayer()});
+const seasonRows=q=>{const R=[];for(const s of PH.seasons||[]){const z=q.hist[s];if(z)R.push({s,teams:z[0],mp:z[1],g:z[2],o:z[3],pen:z[4]})}
+ if(q.cur.length){const t=[...new Set(q.cur.map(c=>tname(c.m.key)))].join(', ');R.push({s:META.season,teams:t,mp:q.cur.length,g:q.cur.reduce((a,c)=>a+c.p.g,0),o:q.cur.reduce((a,c)=>a+c.p.o,0),pen:q.cur.reduce((a,c)=>a+c.p.pen,0),cur:true})}
+ return R};
+const drawPG=()=>{const s=document.getElementById('pgoals'),d=DRAW.pgoals;if(!d)return;const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+ const n=d.length;if(!n){s.innerHTML='';return}const ml=6,mb=26,mt=20,gw=(W-ml*2)/n,bw=Math.min(28,gw*.7),top=Math.max(1,...d.map(x=>x.g))*1.15;let h='';
+ d.forEach((x,i)=>{const cx=ml+gw*i+gw/2,bh=x.g/top*(H-mb-mt);h+=`<rect x="${cx-bw/2}" y="${H-mb-bh}" width="${bw}" height="${Math.max(bh,0)}" rx="3" fill="var(--win)"><title>${esc(x.d)} tegen ${esc(x.op)}: ${x.g} goals</title></rect>`;
+  if(x.g)h+=`<text x="${cx}" y="${H-mb-bh-5}" text-anchor="middle" style="fill:var(--ink)">${x.g}</text>`;if(n<=14||i%Math.ceil(n/14)===0)h+=`<text x="${cx}" y="${H-8}" text-anchor="middle">${x.d}</text>`});
+ s.innerHTML=h+`<line x1="${ml}" x2="${W-ml}" y1="${H-mb}" y2="${H-mb}" stroke="var(--rule)"/>`};
+new ResizeObserver(()=>drawPG()).observe(document.getElementById('pgoals').parentElement);
+const renderPlayer=slug=>{const q=pBySlug[slug];if(!q)return false;
+ const pb=document.getElementById('pback');pb.href='#'+lastTeam;pb.textContent=lastTeam?'Terug naar '+(TEAMS.find(t=>t[0]===lastTeam)||[,'de ploeg'])[1]:'Terug naar het overzicht';
+ const R=seasonRows(q);const mp=R.reduce((a,r)=>a+r.mp,0),g=R.reduce((a,r)=>a+r.g,0),o=R.reduce((a,r)=>a+r.o,0),pen=R.reduce((a,r)=>a+r.pen,0);
+ const first=R[0]?R[0].s:META.season,active=!!q.cur.length;
+ document.getElementById('ptitle').textContent=q.n;
+ document.getElementById('plede').textContent=`${active?'Speelt dit seizoen in: '+[...new Set(q.cur.map(c=>tname(c.m.key)))].join(', ')+'.':'Ex-speler: laatst actief in '+(R.length?R[R.length-1].s:'?')+'.'} Eerste seizoen in de gegevens: ${first}.`;
+ document.getElementById('pkpis').innerHTML=[[R.length,R.length===1?'seizoen':'seizoenen'],[mp,'matchen'],[g,'goals'],[dec(mp?g/mp:0),'goals per match'],[o,'uitsluitingen']].map(k=>`<div class="kpi"><div class="big">${esc(k[0])}</div><span>${esc(k[1])}</span></div>`).join('');
+ document.getElementById('pcsub').textContent='Per seizoen, alle ROSC-ploegen samen. Alleen wedstrijden met een digitaal wedstrijdformulier tellen mee.';
+ const best=R.slice().sort((a,b)=>b.g-a.g)[0];
+ document.getElementById('pcar').innerHTML=R.slice().reverse().map(r=>`<tr class="${r.cur?'cur':''}"><td>${esc(r.s)}${r.cur?' (nu)':''}</td><td>${esc(r.teams)}</td><td class="n">${r.mp}</td><td class="n"><b>${r.g}</b></td><td class="n">${dec(r.mp?r.g/r.mp:0)}</td><td class="n">${r.o}</td><td class="n hide-s">${r.pen}</td></tr>`).join('')+`<tr class="cur"><td>Totaal</td><td></td><td class="n">${mp}</td><td class="n"><b>${g}</b></td><td class="n">${dec(mp?g/mp:0)}</td><td class="n">${o}</td><td class="n hide-s">${pen}</td></tr>`;
+ const cw=document.getElementById('pcurwrap');cw.hidden=!active;
+ const C=q.cur;const bm=C.slice().sort((a,b)=>b.p.g-a.p.g)[0];
+ if(active){
+  DRAW.pgoals=C.slice().reverse().map(c=>({d:c.m.d,op:c.m.op,g:c.p.g}));drawPG();
+  document.getElementById('pgsub').textContent=`${C.length} matchen in seizoen ${META.season}, oudste links.`;
+  document.getElementById('plsub').textContent='Meest recente eerst.';
+  document.getElementById('plast').innerHTML=C.slice(0,5).map(c=>`<tr><td class="n">${esc(c.m.d)}</td><td>${esc(c.m.op)}<span class="scr">${esc(tname(c.m.key))}, ${c.m.ha==='T'?'thuis':'uit'}</span></td><td class="n">${c.m.gf}-${c.m.ga} ${dot(c.m.r==='I'?'G':c.m.r)}</td><td class="n"><b>${c.p.g}</b></td><td class="n">${c.p.o}</td></tr>`).join('');
+  const K=[];if(bm&&bm.p.g)K.push(card('Beste match dit seizoen',bm.p.g+' goals',`Tegen ${esc(bm.m.op)} op ${esc(bm.m.d)} (${esc(tname(bm.m.key))}, ${bm.m.gf}-${bm.m.ga}).`));
+  if(best&&best.g)K.push(card('Beste seizoen',best.g+' goals',`In ${esc(best.s)}, ${dec(best.mp?best.g/best.mp:0)} per match.`));
+  document.getElementById('pcards').innerHTML=K.join('');
+ }
+ // kopieerbare samenvatting
+ const B=[`Spelerspaspoort ${q.n}`,''];
+ B.push(`• Bij ROSC (gegevens sinds ${first}): ${R.length} ${R.length===1?'seizoen':'seizoenen'}, ${mp} matchen, ${g} goals (${dec(mp?g/mp:0)} per match)`);
+ if(active){const cg=C.reduce((a,c)=>a+c.p.g,0),co=C.reduce((a,c)=>a+c.p.o,0);B.push(`• Dit seizoen (${META.season}, ${[...new Set(C.map(c=>tname(c.m.key)))].join(', ')}): ${C.length} matchen, ${cg} goals, ${co} uitsluitingen`);
+  if(bm&&bm.p.g)B.push(`• Beste match dit seizoen: ${bm.p.g} goals tegen ${bm.m.op} (${bm.m.d})`);
+  B.push(`• Laatste ${Math.min(5,C.length)} matchen: ${C.slice(0,5).map(c=>`${c.p.g} ${c.p.g===1?"goal":"goals"} tegen ${c.m.op}`).join(', ')}`);}
+ else if(R.length)B.push(`• Laatst actief in ${R[R.length-1].s} (${R[R.length-1].teams})`);
+ if(best&&best.g)B.push(`• Beste seizoen: ${best.s} met ${best.g} goals in ${best.mp} matchen`);
+ if(mp)B.push(`• Uitsluitingen in totaal: ${o} (${dec(o/mp)} per match), strafworpfouten: ${pen}`);
+ B.push('',`Bron: ROSC-dashboard (waterpolo-online.com), ${updTxt}.`);
+ document.getElementById('ptext').value=B.join('\n');document.getElementById('pcopied').textContent='';
+ return true};
+document.getElementById('pcopy').addEventListener('click',async()=>{const ta=document.getElementById('ptext'),msg=document.getElementById('pcopied');
+ try{await navigator.clipboard.writeText(ta.value)}catch(e){ta.focus();ta.select();try{document.execCommand('copy')}catch(_){}}
+ msg.textContent='Gekopieerd!';setTimeout(()=>msg.textContent='',2500)});
+const route=()=>{const h=location.hash.slice(1);const tv=document.getElementById('teamv'),sv=document.getElementById('scoutv');const vv=document.getElementById('verslagv');vv.hidden=true;const pv=document.getElementById('spelerv');pv.hidden=true;
+ if(h.startsWith('speler-')&&renderPlayer(h.slice(7))){tv.hidden=true;sv.hidden=true;pv.hidden=false;sel.value=lastTeam;window.scrollTo(0,0);drawPG();return}
  if((h==='verslag'||h.startsWith('verslag-'))&&renderVerslag(h)){tv.hidden=true;sv.hidden=true;vv.hidden=false;const sl=h.slice(8);sel.value=TEAMS.some(t=>t[0]===sl)?sl:'';window.scrollTo(0,0);return}
 
  if(h.startsWith('scout-')&&renderScout(h.slice(6))){const sl=h.slice(6);sel.value=TEAMS.some(t=>t[0]===sl)?sl:'';tv.hidden=true;sv.hidden=false;vv.hidden=true;window.scrollTo(0,0);return}

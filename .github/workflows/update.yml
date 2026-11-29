@@ -49,6 +49,10 @@ jobs:
       - name: Data ophalen
         if: steps.tz.outputs.run == 'yes'
         run: node updater/build.mjs dashboard/data.js
+      - name: Archief vorige seizoenen (spelerspaspoort)
+        if: steps.tz.outputs.run == 'yes'
+        continue-on-error: true      # lukt dit niet, dan werkt het dashboard gewoon zonder archief
+        run: node updater/history.mjs dashboard/history.js
       - name: Bundelen
         if: steps.tz.outputs.run == 'yes'
         run: node updater/bundle.mjs dashboard site/index.html
