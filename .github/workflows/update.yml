@@ -28,8 +28,9 @@ jobs:
           d=$(TZ=Europe/Brussels date +%u); h=$(TZ=Europe/Brussels date +%H)   # %u: 6=za, 7=zo, 1=ma
           ok=no
           if [ "${{ github.event_name }}" != "schedule" ]; then ok=yes
-          elif [ "$d" = "6" ] && { [ "$h" = "21" ] || [ "$h" = "22" ]; }; then ok=yes
-          elif { [ "$d" = "7" ] && [ "$h" = "23" ]; } || { [ "$d" = "1" ] && [ "$h" = "00" ]; }; then ok=yes   # ook een vertraagde run na middernacht
+          # GitHub start geplande runs soms uren te laat: ruim venster (za 21u tot zo 12u, zo 23u tot ma 12u).
+          elif { [ "$d" = "6" ] && [ "$h" -ge 21 ]; } || { [ "$d" = "7" ] && [ "$h" -lt 12 ]; }; then ok=yes
+          elif { [ "$d" = "7" ] && [ "$h" -ge 23 ]; } || { [ "$d" = "1" ] && [ "$h" -lt 12 ]; }; then ok=yes
           fi
           echo "Brussel: dag $d, uur $h -> run=$ok"
           echo "run=$ok" >> $GITHUB_OUTPUT
