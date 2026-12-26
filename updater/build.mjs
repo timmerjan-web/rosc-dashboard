@@ -24,15 +24,24 @@ const SLUG = {
 
 // ---------- hulpfuncties ----------
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function get(path, tries = 3) {
+// Bij een storing van waterpolo-online: 5 pogingen, met 5, 15, 30 en 60 s wachttijd ertussen.
+const WAIT = [5, 15, 30, 60];
+async function get(path, tries = WAIT.length + 1) {
   for (let i = 0; i < tries; i++) {
     try {
       const r = await fetch(API + path, { headers: { 'Accept': 'application/json' } });
       if (r.ok) return await r.json();
       throw new Error('HTTP ' + r.status);
-    } catch (e) { if (i === tries - 1) throw new Error(`${path}: ${e.message}`); await sleep(1500 * (i + 1)); }
+    } catch (e) {
+      if (i === tries - 1) throw new Error(`${path}: ${e.message}`);
+      const w = WAIT[Math.min(i, WAIT.length - 1)];
+      console.warn(`${path}: ${e.message} - nieuwe poging over ${w} s (${i + 2}/${tries})`);
+      await sleep(w * 1000);
+    }
   }
 }
+// Vaste reserve als /1.0/seasons zelf faalt (seizoen 2026-27). Na 1 juli 2027 aanpassen.
+const FALLBACK_SEASON = { id: 'WW0000000000019', dateFrom: '01-07-2026', dateTo: '01-07-2027', current: true };
 async function mapLimit(items, n, fn) {               // max n gelijktijdige oproepen
   const out = new Array(items.length); let i = 0;
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
@@ -89,8 +98,14 @@ function analyse(m, side) {
 // ---------- hoofdprogramma ----------
 async function build() {
   const now = new Date();
-  const seasons = await get('/1.0/seasons');
-  const season = seasons.find(s => s.current) || seasons.at(-1);
+  let season;
+  try {
+    const seasons = await get('/1.0/seasons');
+    season = seasons.find(s => s.current) || seasons.at(-1);
+  } catch (e) {
+    console.warn(`${e.message} - val terug op vast seizoen ${FALLBACK_SEASON.id} (2026-27)`);
+    season = FALLBACK_SEASON;
+  }
   const S = season.id;
   const sLabel = season.dateFrom.slice(-4) + '-' + season.dateTo.slice(-2);
 

@@ -5,6 +5,7 @@ on:
   schedule:
     - cron: '30 19,20 * * 6'   # za 19:30 en 20:30 UTC; enkel draaien als het 21 of 22 uur is in Brussel
     - cron: '0 21,22 * * 0'    # zo 21:00 en 22:00 UTC; enkel draaien als het 23 of 00 uur is in Brussel
+    - cron: '0 6,7 * * 1'      # vangnet ma 08:00 Brussel: enkel als de laatste publicatie ouder is dan 24 uur
   workflow_dispatch: {}
   push:
     branches: [main]
@@ -12,6 +13,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  deployments: read          # voor het vangnet: wanneer werd de site laatst gepubliceerd?
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -21,12 +23,25 @@ jobs:
     outputs:
       run: ${{ steps.tz.outputs.run }}
     steps:
-      - name: Enkel za 21:30 en zo 23:00 Brussel (zomer- en wintertijd)
+      - name: Enkel za 21:30, zo 23:00 en vangnet ma 08:00 Brussel (zomer- en wintertijd)
         id: tz
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCHED: ${{ github.event.schedule }}
         run: |
           d=$(TZ=Europe/Brussels date +%u); h=$(TZ=Europe/Brussels date +%H)   # %u: 6=za, 7=zo, 1=ma
+          h=$((10#$h))
           ok=no
           if [ "${{ github.event_name }}" != "schedule" ]; then ok=yes
+          # Vangnet maandagochtend (08-12u Brussel): enkel als het weekend niet gelukt is.
+          elif [ "$SCHED" = "0 6,7 * * 1" ]; then
+            if [ "$d" = "1" ] && [ "$h" -ge 8 ] && [ "$h" -lt 12 ]; then
+              last=$(gh api "repos/${{ github.repository }}/deployments?environment=github-pages&per_page=1" --jq '.[0].created_at' || echo "")
+              age=999
+              if [ -n "$last" ]; then age=$(( ($(date +%s) - $(date -d "$last" +%s)) / 3600 )); fi
+              echo "Laatste publicatie: ${last:-onbekend} (${age} uur geleden)"
+              if [ "$age" -ge 24 ]; then ok=yes; fi
+            fi
           # GitHub start geplande runs soms uren te laat: ruim venster (za 21u tot zo 12u, zo 23u tot ma 12u).
           elif { [ "$d" = "6" ] && [ "$h" -ge 21 ]; } || { [ "$d" = "7" ] && [ "$h" -lt 12 ]; }; then ok=yes
           elif { [ "$d" = "7" ] && [ "$h" -ge 23 ]; } || { [ "$d" = "1" ] && [ "$h" -lt 12 ]; }; then ok=yes
@@ -47,8 +62,16 @@ jobs:
           echo "Lengte wachtwoord: ${#PW} tekens (zonder spaties/enters aan begin en eind: ${#T})"
           if printf '%s' "$PW" | LC_ALL=C grep -q '[^ -~]'; then echo "Bevat tekens buiten gewone ASCII (bv. accenten of enter)"; fi
       - name: Data ophalen
+        id: fetch1
         if: steps.tz.outputs.run == 'yes'
+        continue-on-error: true      # mislukt dit (storing bij waterpolo-online), dan volgt nog één poging
         run: node updater/build.mjs dashboard/data.js
+      - name: Data ophalen (2e poging na 10 minuten)
+        if: steps.tz.outputs.run == 'yes' && steps.fetch1.outcome == 'failure'
+        run: |
+          echo "Eerste poging mislukt; 10 minuten wachten en opnieuw proberen."
+          sleep 600
+          node updater/build.mjs dashboard/data.js   # faalt ook dit, dan stopt de job en blijft de vorige site staan
       - name: Archief vorige seizoenen (spelerspaspoort)
         if: steps.tz.outputs.run == 'yes'
         continue-on-error: true      # lukt dit niet, dan werkt het dashboard gewoon zonder archief
